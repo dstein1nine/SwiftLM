@@ -26,10 +26,17 @@ enum StreamTuning {
 
     /// The tuning file for a model directory: its real path with "/" as "_", so a
     /// symlinked path (~/stream) finds the same file. `scripts/autotune.py` matches this.
+    /// When no file exists under the real path, the path as given is tried too, so a
+    /// model folder replaced by a symlink to another drive keeps its tuning.
     static func file(for modelDirectory: URL, in directory: URL = defaultDirectory) -> URL {
-        let path = modelDirectory.resolvingSymlinksInPath().standardizedFileURL.path
-        let key = path.split(separator: "/").joined(separator: "_")
-        return directory.appendingPathComponent("\(key).json")
+        func named(_ url: URL) -> URL {
+            let key = url.standardizedFileURL.path.split(separator: "/").joined(separator: "_")
+            return directory.appendingPathComponent("\(key).json")
+        }
+        let real = named(modelDirectory.resolvingSymlinksInPath())
+        let given = named(modelDirectory)
+        let exists = { (url: URL) in FileManager.default.fileExists(atPath: url.path) }
+        return !exists(real) && exists(given) ? given : real
     }
 
     /// The tuning file's contents, or nil when there is none or it can't be read.
