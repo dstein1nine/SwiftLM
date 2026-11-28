@@ -1022,9 +1022,19 @@ struct MLXServer: AsyncParsableCommand {
                     for w in plan.warnings { print("[SwiftLM]    \(w)") }
                 }
             case .tooLarge:
-                Memory.cacheLimit = plan.recommendedCacheLimit
-                print("[SwiftLM] \(plan.strategy.emoji) WARNING: Model is \(String(format: "%.1f", plan.overcommitRatio))× system RAM. Loading will be extremely slow.")
-                for w in plan.warnings { print("[SwiftLM]    \(w)") }
+                if self.streamExperts {
+                    // Same budget as the other streaming cases. The plan's limit here is 0,
+                    // which disables MLX's buffer cache: every free and malloc then commits
+                    // a residency set (~35% of V4.1 decode). The size estimate behind
+                    // "too large" also overcounts quantized MoE weights (V4.1: 2417 vs 553 GB).
+                    let physicalBudget = computeSSDMemoryBudget(totalRAMBytes: system.totalRAMBytes, draftWeightBytes: draftFootprintBytes)
+                    Memory.cacheLimit = physicalBudget
+                    print("[SwiftLM] 💾 Memory strategy: SSD STREAMING (page-cache managed, \(physicalBudget / (1024*1024*1024))GB RAM budget, no swap)")
+                } else {
+                    Memory.cacheLimit = plan.recommendedCacheLimit
+                    print("[SwiftLM] \(plan.strategy.emoji) WARNING: Model is \(String(format: "%.1f", plan.overcommitRatio))× system RAM. Loading will be extremely slow.")
+                    for w in plan.warnings { print("[SwiftLM]    \(w)") }
+                }
             }
            }
         } else if self.info {
