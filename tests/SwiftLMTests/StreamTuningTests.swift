@@ -73,4 +73,11 @@ final class StreamTuningTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: modelDir, withDestinationURL: moved)
         XCTAssertEqual(StreamTuning.prefillSize(for: modelDir, in: tuningDir), 16384)
     }
+
+    func testRunAheadIsATunableKey() throws {
+        try writeTuning(#"{"env": {"MLX_MOE_RUN_AHEAD": "1"}}"#)
+        XCTAssertEqual(
+            StreamTuning.settings(for: modelDir, environment: [:], in: tuningDir),
+            ["MLX_MOE_RUN_AHEAD": "1"])
+    }
 }

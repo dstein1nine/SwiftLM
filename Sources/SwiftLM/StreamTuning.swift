@@ -17,6 +17,9 @@ enum StreamTuning {
     static let tunableKeys: Set<String> = [
         "MLX_MOE_CACHE_SLOTS", "MLX_MOE_PREFETCH_TOPK", "MLX_MOE_PREFETCH_DEPTH",
         "MLX_MOE_PREFETCH_MIN_LAYER",
+        // Run-ahead decode, per model: it helps DeepSeek V4.1 (~+25%), not GLM-5.3.
+        // Set by hand; autotune.py keeps it.
+        "MLX_MOE_RUN_AHEAD",
     ]
 
     static var defaultDirectory: URL {
