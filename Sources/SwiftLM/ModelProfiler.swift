@@ -455,7 +455,9 @@ enum ModelProfiler {
         let fm = FileManager.default
         var totalSize = 0
 
-        // Look for .safetensors files
+        // Look for .safetensors files. The enumerator does not descend into a directory
+        // that is itself a symlink (a model folder moved to another drive), so resolve it.
+        let directory = directory.resolvingSymlinksInPath()
         if let enumerator = fm.enumerator(at: directory, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsSubdirectoryDescendants]) {
             for case let fileURL as URL in enumerator {
                 let name = fileURL.lastPathComponent

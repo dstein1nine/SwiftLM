@@ -376,4 +376,27 @@ final class ModelProfilerMoEDetectionTests: XCTestCase {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         XCTAssertNil(ModelProfiler.profile(modelDirectory: dir, modelId: "test/model"))
     }
+
+    /// A model folder replaced by a symlink to another drive must still be measured from
+    /// its files. The enumerator found none through the link, so the size fell back to a
+    /// parameter estimate (V4.1: 2417 vs 553 GB) and the model profiled as "too large".
+    func testWeightFilesAreMeasuredThroughASymlinkedFolder() throws {
+        let real = tempRoot.appendingPathComponent("drive/Some-MoE")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try """
+        {
+          \(baseKeys(modelType: "deepseek_v3")),
+          "n_routed_experts": 256,
+          "num_experts_per_tok": 8
+        }
+        """.write(to: real.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+        try Data(count: 3 * 4096).write(to: real.appendingPathComponent("model-00001-of-00001.safetensors"))
+        let link = tempRoot.appendingPathComponent("Some-MoE")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+
+        let direct = try XCTUnwrap(ModelProfiler.profile(modelDirectory: real, modelId: "test/model"))
+        let linked = try XCTUnwrap(ModelProfiler.profile(modelDirectory: link, modelId: "test/model"))
+        XCTAssertEqual(direct.weightFileSizeBytes, 3 * 4096)
+        XCTAssertEqual(linked.weightFileSizeBytes, 3 * 4096)
+    }
 }
