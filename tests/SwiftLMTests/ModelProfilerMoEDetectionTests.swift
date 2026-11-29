@@ -399,4 +399,21 @@ final class ModelProfilerMoEDetectionTests: XCTestCase {
         XCTAssertEqual(direct.weightFileSizeBytes, 3 * 4096)
         XCTAssertEqual(linked.weightFileSizeBytes, 3 * 4096)
     }
+
+    /// With no weight files to measure, the size comes from a parameter estimate. Each
+    /// routed expert is moe_intermediate_size wide; using the dense intermediate_size for
+    /// every expert overcounted GLM-5.3 ~6x and pushed it into the "too large" strategy.
+    func testMoEParameterEstimateUsesExpertWidth() throws {
+        let p = try profile(config: """
+        {
+          "model_type": "glm_moe_dsa",
+          "num_hidden_layers": 78, "hidden_size": 6144, "num_attention_heads": 64,
+          "num_key_value_heads": 64, "intermediate_size": 12288, "moe_intermediate_size": 2048,
+          "vocab_size": 154880, "n_routed_experts": 256, "num_experts_per_tok": 8
+        }
+        """)
+        XCTAssertEqual(p.moeIntermediateSize, 2048)
+        // GLM-5.3 is ~744B parameters (418 GB at 4-bit); the dense width gave ~4.5T.
+        XCTAssertEqual(p.estimatedParamsB, 773, accuracy: 30)
+    }
 }

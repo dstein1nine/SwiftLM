@@ -39,6 +39,9 @@ struct ModelProfile: Sendable {
     /// Gemma 4 gives its full-attention layers their own KV head count and head dim.
     var globalKVHeads: Int? = nil
     var globalHeadDim: Int? = nil
+    /// Width of one routed expert's FFN (`moe_intermediate_size`). Usually much smaller
+    /// than the dense `intermediate_size`.
+    var moeIntermediateSize: Int? = nil
 
     /// Estimated total parameters in billions (rough)
     var estimatedParamsB: Double {
@@ -47,10 +50,12 @@ struct ModelProfile: Sendable {
         let embedding = Double(vocabSize) * Double(hiddenSize) * 2.0
         let total = perLayer * Double(numLayers) + embedding
         if isMoE, let experts = numExperts {
-            // MoE: FFN part is replicated across experts
+            // MoE: the FFN is replicated across experts, each moe_intermediate_size wide.
+            // Using the dense width for every expert overcounted GLM-5.3 ~6x (2271 vs 418 GB).
             let ffnPerLayer = Double(hiddenSize) * Double(intermediateSize) * 3.0
-            let densePerLayer = perLayer - ffnPerLayer
-            let moeTotal = (densePerLayer + ffnPerLayer * Double(experts)) * Double(numLayers) + embedding
+            let expertFFN = Double(hiddenSize) * Double(moeIntermediateSize ?? intermediateSize) * 3.0
+            let densePerLayer = max(perLayer - ffnPerLayer, 0)
+            let moeTotal = (densePerLayer + expertFFN * Double(experts)) * Double(numLayers) + embedding
             return moeTotal / 1e9
         }
         return total / 1e9
@@ -191,6 +196,7 @@ enum ModelProfiler {
         let numKeyValueHeads: Int?
         let headDim: Int?
         let intermediateSize: Int?
+        let moeIntermediateSize: Int?
         let vocabSize: Int?
         let quantizationConfig: QuantConfig?
         let textConfig: TextConfig?
@@ -207,6 +213,7 @@ enum ModelProfiler {
             case numKeyValueHeads = "num_key_value_heads"
             case headDim = "head_dim"
             case intermediateSize = "intermediate_size"
+            case moeIntermediateSize = "moe_intermediate_size"
             case vocabSize = "vocab_size"
             case quantizationConfig = "quantization_config"
             case textConfig = "text_config"
@@ -224,6 +231,7 @@ enum ModelProfiler {
         let numKeyValueHeads: Int?
         let headDim: Int?
         let intermediateSize: Int?
+        let moeIntermediateSize: Int?
         let vocabSize: Int?
         let layerTypes: [String]?
         let slidingWindow: Int?
@@ -237,6 +245,7 @@ enum ModelProfiler {
             case numKeyValueHeads = "num_key_value_heads"
             case headDim = "head_dim"
             case intermediateSize = "intermediate_size"
+            case moeIntermediateSize = "moe_intermediate_size"
             case vocabSize = "vocab_size"
             case layerTypes = "layer_types"
             case slidingWindow = "sliding_window"
@@ -309,6 +318,7 @@ enum ModelProfiler {
         let weightSize = isMoE ? measureWeightFiles(directory: modelDirectory) : 0
 
         let layerTypes = config.layerTypes ?? config.textConfig?.layerTypes
+        let moeIntermediateSize = config.moeIntermediateSize ?? config.textConfig?.moeIntermediateSize
         var profile = ModelProfile(
             modelType: modelType,
             numLayers: numLayers,
@@ -325,6 +335,7 @@ enum ModelProfiler {
             weightFileSizeBytes: weightSize,
             modelId: modelId
         )
+        profile.moeIntermediateSize = moeIntermediateSize
         if let layerTypes, layerTypes.count == numLayers {
             // Anything that isn't sliding or linear attention is treated as full attention.
             let sliding = layerTypes.filter { $0 == "sliding_attention" }.count
