@@ -47,6 +47,13 @@ final class TokenizerClassRemapTests: XCTestCase {
                        "other files are reachable through the scratch copy")
     }
 
+    func testErgoBPEIsRemappedToGPT2() throws {
+        let dir = try makeModelDir(tokenizerClass: "ErgoTokenizer", modelType: "BPE")
+        let out = remappingBPECompatibleTokenizerClassIfNeeded(in: dir, modelId: "test")
+        dirs.append(out)
+        XCTAssertEqual(try tokenizerClass(in: out), "GPT2Tokenizer")
+    }
+
     func testFastSuffixIsStripped() throws {
         let dir = try makeModelDir(tokenizerClass: "GPTNeoXTokenizerFast", modelType: "BPE")
         let out = remappingBPECompatibleTokenizerClassIfNeeded(in: dir, modelId: "test")
