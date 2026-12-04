@@ -54,6 +54,21 @@ final class TokenizerClassRemapTests: XCTestCase {
         XCTAssertEqual(try tokenizerClass(in: out), "GPT2Tokenizer")
     }
 
+    /// Model folders under stream/models are symlinks to another drive; enumerating the
+    /// symlink itself fails, which used to skip the remap silently.
+    func testSymlinkedModelFolderIsRemapped() throws {
+        let dir = try makeModelDir(tokenizerClass: "ErgoTokenizer", modelType: "BPE")
+        let link = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tok-remap-link-\(UUID().uuidString)")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: dir)
+        dirs.append(link)
+        let out = remappingBPECompatibleTokenizerClassIfNeeded(in: link, modelId: "test")
+        dirs.append(out)
+        XCTAssertNotEqual(out, link)
+        XCTAssertEqual(try tokenizerClass(in: out), "GPT2Tokenizer")
+        XCTAssertEqual(try Data(contentsOf: out.appendingPathComponent("model.safetensors")), Data("weights".utf8))
+    }
+
     func testFastSuffixIsStripped() throws {
         let dir = try makeModelDir(tokenizerClass: "GPTNeoXTokenizerFast", modelType: "BPE")
         let out = remappingBPECompatibleTokenizerClassIfNeeded(in: dir, modelId: "test")

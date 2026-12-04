@@ -109,8 +109,9 @@ struct TransformersTokenizerLoader: TokenizerLoader, Sendable {
         do {
             try FileManager.default.createDirectory(
                 at: scratchDirectory, withIntermediateDirectories: true)
+            // Resolved: contentsOfDirectory fails (ENOTDIR) on a model folder that is a symlink.
             let contents = try FileManager.default.contentsOfDirectory(
-                at: directory, includingPropertiesForKeys: nil)
+                at: directory.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
             for fileURL in contents where fileURL.lastPathComponent != "tokenizer_config.json" {
                 try FileManager.default.createSymbolicLink(
                     at: scratchDirectory.appendingPathComponent(fileURL.lastPathComponent),
@@ -170,7 +171,9 @@ func remappingBPECompatibleTokenizerClassIfNeeded(in directory: URL, modelId: St
         .appendingPathComponent("swiftlm-bpe-tokenizer-\(UUID().uuidString)", isDirectory: true)
     do {
         try FileManager.default.createDirectory(at: scratchDirectory, withIntermediateDirectories: true)
-        let contents = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        // Resolved: contentsOfDirectory fails (ENOTDIR) on a model folder that is a symlink.
+        let contents = try FileManager.default.contentsOfDirectory(
+            at: directory.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
         for fileURL in contents where fileURL.lastPathComponent != "tokenizer_config.json" {
             try FileManager.default.createSymbolicLink(
                 at: scratchDirectory.appendingPathComponent(fileURL.lastPathComponent),
