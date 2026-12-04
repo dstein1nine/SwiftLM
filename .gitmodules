@@ -6,3 +6,7 @@
 	path = mlx-swift-lm
 	url = https://github.com/dstein1nine/mlx-swift-lm.git
 	branch = moe-stream-engine
+[submodule "swift-jinja"]
+	path = swift-jinja
+	url = https://github.com/dstein1nine/swift-jinja.git
+	branch = stream

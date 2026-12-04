@@ -19,6 +19,8 @@ let package = Package(
         .package(path: "./mlx-swift-lm"),
         // HuggingFace tokenizers + model download
         .package(url: "https://github.com/huggingface/swift-transformers", .upToNextMinor(from: "1.2.0")),
+        // Chat-template engine fork (tojson separators, dict merging); overrides swift-transformers' swift-jinja
+        .package(path: "./swift-jinja"),
         // Lightweight HTTP server (Apple-backed Swift server project)
         .package(url: "https://github.com/hummingbird-project/hummingbird", from: "2.0.0"),
         // Async argument parser (for CLI flags: --model, --port)
