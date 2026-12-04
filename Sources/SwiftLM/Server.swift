@@ -135,11 +135,12 @@ struct TransformersTokenizerLoader: TokenizerLoader, Sendable {
 }
 
 /// `tokenizer_class` values that swift-transformers does not list in its `knownTokenizers`
-/// table but whose `tokenizer.json` is the same byte-level BPE as GPT-2, so `BPETokenizer`
-/// loads them correctly. Loading such a checkpoint otherwise fails with
-/// `unsupportedTokenizer("GPTNeoXTokenizer")` before the server starts (OLMoE, GPT-NeoX
-/// and Pythia derivatives).
-let bpeCompatibleTokenizerClasses: Set<String> = ["GPTNeoXTokenizer"]
+/// table but whose `tokenizer.json` is a BPE model `BPETokenizer` loads correctly (the
+/// normalizer, pre-tokenizer and decoder come from tokenizer.json, not the class name).
+/// Loading such a checkpoint otherwise fails with `unsupportedTokenizer(...)` before the
+/// server starts. GPTNeoXTokenizer: byte-level BPE (OLMoE, GPT-NeoX, Pythia).
+/// ErgoTokenizer: SentencePiece-style BPE with byte fallback, like Gemma (Amazon Ergo).
+let bpeCompatibleTokenizerClasses: Set<String> = ["GPTNeoXTokenizer", "ErgoTokenizer"]
 
 /// Returns `directory` unchanged unless its `tokenizer_class` is one of
 /// `bpeCompatibleTokenizerClasses` *and* `tokenizer.json` declares a BPE model. In that
@@ -185,7 +186,7 @@ func remappingBPECompatibleTokenizerClassIfNeeded(in directory: URL, modelId: St
     }
 
     print("[SwiftLM] \(modelId): tokenizer_class \"\(declared)\" is not in swift-transformers' table; "
-        + "tokenizer.json is byte-level BPE, so loading it as GPT2Tokenizer.")
+        + "tokenizer.json is BPE, so loading it as GPT2Tokenizer.")
     return scratchDirectory
 }
 
