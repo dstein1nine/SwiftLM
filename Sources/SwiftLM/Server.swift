@@ -3190,8 +3190,9 @@ struct ThinkingStateTracker {
 
     /// Opening/closing tag spellings, longest-first so `<thinking>` is preferred
     /// over the `<think>` prefix when both could match.
-    static let openTags = ["<thinking>", "<think>", "<mm:think>", "<|channel>thought\n", "<|channel>thought"]
-    static let closeTags = ["</thinking>", "</think>", "</mm:think>", "<channel|>"]
+    /// Amazon Ergo: `<ctrl1>…<ctrl2>` (its template opens `<ctrl1>` in the generation prompt).
+    static let openTags = ["<thinking>", "<think>", "<mm:think>", "<|channel>thought\n", "<|channel>thought", "<ctrl1>"]
+    static let closeTags = ["</thinking>", "</think>", "</mm:think>", "<channel|>", "<ctrl2>"]
 
     /// - Parameter startInThinking: true when the chat template already emitted an
     ///   unclosed opening tag at the end of the prompt, so the model's first token
@@ -3951,8 +3952,8 @@ func extractThinkingBlock(from text: String, alreadyOpen: Bool = false) -> (Stri
     if !alreadyOpen, let tag = ThinkingStateTracker.closeTags.first(where: { leading.hasPrefix($0) }) {
         return (nil, String(leading.dropFirst(tag.count)).trimmingCharacters(in: .whitespacesAndNewlines))
     }
-    let startTag = text.range(of: "<thinking>") ?? text.range(of: "<think>") ?? text.range(of: "<mm:think>") ?? text.range(of: "<|channel>thought\n") ?? text.range(of: "<|channel>thought") ?? (text.hasPrefix("thought\n") ? text.range(of: "thought\n") : nil)
-    let endTag = text.range(of: "</thinking>") ?? text.range(of: "</think>") ?? text.range(of: "</mm:think>") ?? text.range(of: "<channel|>")
+    let startTag = text.range(of: "<thinking>") ?? text.range(of: "<think>") ?? text.range(of: "<mm:think>") ?? text.range(of: "<|channel>thought\n") ?? text.range(of: "<|channel>thought") ?? text.range(of: "<ctrl1>") ?? (text.hasPrefix("thought\n") ? text.range(of: "thought\n") : nil)
+    let endTag = text.range(of: "</thinking>") ?? text.range(of: "</think>") ?? text.range(of: "</mm:think>") ?? text.range(of: "<channel|>") ?? text.range(of: "<ctrl2>")
 
     // Template pre-opened the block. Only a tag at the very start means the model
     // re-emitted its own opening tag; a tag further in is the model *talking about* one
